@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wordpress-mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+      - name: mysql
+        image: mariadb:10.6
+        # --- ▼▼▼ 이 부분을 수정합니다 ▼▼▼ ---
+        env:
+        - name: MYSQL_DATABASE
+          value: "wordpress" # 워드프레스가 사용할 DB 이름
+        - name: MYSQL_USER
+          value: "wp_user" # 워드프레스 전용 DB 사용자
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              # 이전에 만든 wordpress-secrets 시크릿을 참조
+              name: wordpress-secrets
+              # 그 안의 db-password 키 값을 가져옴
+              key: db-password
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: wordpress-secrets
+              key: db-password
+        # --- ▲▲▲ 여기까지 수정 ▲▲▲ ---
+        ports:
+        - containerPort: 3306
+        volumeMounts:
+        - name: mysql-storage
+          mountPath: /var/lib/mysql
+      volumes:
+      - name: mysql-storage
+        persistentVolumeClaim:
+          claimName: mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wordpress-mysql
+spec:
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
